@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Malla Aeroespacial UdeA — Versión 2 (Completa — Línea: Vuelo Espacial)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f8fb; --card:#fff; --muted:#556; --accent:#316ee8; --locked:#eef5ff; --done:#dff7e6;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:#071129}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:14px}
+h1{margin:0;font-size:20px;color:var(--accent)}
+.lead{margin:0;color:var(--muted)}
+.controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--card);border:1px solid rgba(7,17,41,0.06);padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;border:1px dashed rgba(7,17,41,0.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:start}
+.column{background:transparent;border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(14,22,40,0.04);min-width:200px}
+.col-title{font-weight:700;margin:0 0 10px 0;font-size:14px;color:var(--accent);display:flex;justify-content:space-between;align-items:center}
+.subject{background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:8px;display:flex;gap:8px;align-items:center;cursor:pointer;transition:transform .08s,box-shadow .08s;box-shadow:0 4px 10px rgba(7,17,41,0.04);position:relative;border:1px solid rgba(7,17,41,0.03)}
+.subject:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(7,17,41,0.07)}
+.sub-left{width:10px;height:36px;border-radius:6px;flex-shrink:0;background:linear-gradient(180deg,#cbd5ff,#e6f5ff)}
+.sub-body{flex:1;font-size:13px}
+.sub-name{font-weight:700;margin-bottom:3px}
+.sub-code{font-size:11px;color:var(--muted)}
+.sub-badge{font-size:11px;padding:3px 6px;border-radius:999px;background:rgba(7,17,41,0.04);color:var(--muted)}
+.subject.locked{opacity:0.78;cursor:default;transform:none;background:var(--locked)}
+.subject.done{background:var(--done);border:1px solid rgba(0,120,60,0.08)}
+.tooltip{position:absolute;left:105%;top:8px;transform:translateX(8px);background:#0b1220;color:#fff;padding:8px 10px;border-radius:8px;font-size:12px;white-space:nowrap;display:none;z-index:40}
+.subject.locked:hover .tooltip{display:block}
+.summary{position:fixed;right:18px;bottom:18px;background:#fff;padding:10px 12px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.08);font-family:Inter,Arial}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+@media (max-width:880px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.grid{grid-template-columns:repeat(1,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Malla Aeroespacial UdeA — Versión 2 (Completa)</h1>
+    <p class="lead">Línea de profundización mostrada: <strong>Vuelo Espacial</strong>. Haz clic para marcar aprobada. Progreso guardado localmente.</p>
+  </div>
+  <div class="controls" aria-hidden="true">
+    <button id="reset" class="btn ghost">Reset</button>
+    <button id="export" class="btn">Export</button>
+    <button id="import" class="btn">Import</button>
+  </div>
+</header>
+
+<main>
+  <div id="grid" class="grid" aria-live="polite"></div>
+</main>
+
+<div class="note">Reglas especiales: Nivel X (Trabajo/Práctica/Proyecto/Empresarismo/Práctica Social) requiere ≥135 créditos aprobados. Electivas sociohumanísticas requieren 60 créditos aprobados; algunas electivas técnicas requieren 90 créditos (tal como indica el plan).</div>
+<div id="summary" class="summary" aria-hidden="true"></div>
+
+<script>
+/* Datos tomados del PDF 'Plan de estudios Versión 2' — incluye Niveles I–X, Inglés I–VI, Banco 9003 (Electivas Técnicas), Banco 9004 (Sociohumanísticas), y Línea de Profundización: Vuelo Espacial.
+   Para cada materia: id, code, name, level (number or category), credits (CR), prereqs array (ids), special rules captured when aplica.
+   Si detectas alguna discrepancia en nombres o códigos, puedo corregirlo inmediatamente.
+*/
+
+const materias = [
+  // NIVEL I
+  {id:'2585132', code:'CALC I', name:'Cálculo Diferencial', level:1, credits:3, prereqs:[]},
+  {id:'2591102', code:'PROG', name:'Programación y Ciencia Computacional', level:1, credits:3, prereqs:[]},
+  {id:'2585131', code:'GEO', name:'Geometría Vectorial y Analítica', level:1, credits:3, prereqs:[]},
+  {id:'2585240', code:'QUIM', name:'Química General', level:1, credits:4, prereqs:[]},
+  {id:'2591101', code:'INTRO', name:'Introducción a la Ingeniería Aeroespacial', level:1, credits:1, prereqs:[]},
+  {id:'2585101', code:'VIDA', name:'Vivamos la Universidad', level:1, credits:1, prereqs:[]},
+
+  // INGLÉS (bloque)
+  {id:'9056301', code:'ENGL I', name:'English I', level:'Ingles', credits:2, prereqs:[]},
+  {id:'9056302', code:'ENGL II', name:'English II', level:'Ingles', credits:2, prereqs:['9056301']},
+  {id:'9056303', code:'ENGL III', name:'English III', level:'Ingles', credits:2, prereqs:['9056302']},
+  {id:'9056304', code:'ENGL IV', name:'English IV', level:'Ingles', credits:2, prereqs:['9056303']},
+  {id:'9056305', code:'ENGL V', name:'English V', level:'Ingles', credits:2, prereqs:['9056304']},
+  {id:'9056306', code:'ENGL VI', name:'English VI', level:'Ingles', credits:2, prereqs:['9056305']},
+
+  // NIVEL II
+  {id:'2585232', code:'CALC II', name:'Cálculo Integral', level:2, credits:3, prereqs:['2585132']},
+  {id:'2585230', code:'ALGL', name:'Álgebra Lineal', level:2, credits:3, prereqs:['2585131']},
+  {id:'2585202', code:'FIS I', name:'Física Mecánica', level:2, credits:3, prereqs:['2585132','2585131']},
+  {id:'2591210', code:'CIEN M', name:'Ciencia de los Materiales', level:2, credits:4, prereqs:['2585240']},
+  {id:'2591202', code:'EXP GRAF', name:'Expresión Gráfica', level:2, credits:2, prereqs:['2591101']},
+
+  // NIVEL III
+  {id:'2585332', code:'CALC VEC', name:'Cálculo Vectorial', level:3, credits:3, prereqs:['2585232','2585131']},
+  {id:'2593333', code:'FIS OND', name:'Física de Ondas y Campos', level:3, credits:3, prereqs:['2585202','2585232']},
+  {id:'2591307', code:'ESTAT', name:'Estática', level:3, credits:3, prereqs:['2585202','2585232','2585131']},
+  {id:'2591302', code:'ELC I', name:'Electrónica I', level:3, credits:2, prereqs:['2591102']},
+  {id:'2539130', code:'ESP', name:'Español Académico', level:3, credits:3, prereqs:['2585101']},
+  {id:'2591309', code:'PROC MF', name:'Procesos de Manufactura', level:3, credits:2, prereqs:['2591202','2591210']},
+
+  // NIVEL IV
+  {id:'2588506', code:'STAT_DES', name:'Estadística y Diseño de Experimentos', level:4, credits:3, prereqs:['2585232']},
+  {id:'2585432', code:'ECUA', name:'Ecuaciones Diferenciales', level:4, credits:3, prereqs:['2585232','2585230','2585202']},
+  {id:'2591404', code:'ELC II', name:'Electrónica II', level:4, credits:2, prereqs:['2591302']},
+  {id:'2591405', code:'DINAM', name:'Dinámica', level:4, credits:3, prereqs:['2585332','2591307']},
+  {id:'2591406', code:'MEC SOL', name:'Mecánica de Sólidos y Laboratorio', level:4, credits:4, prereqs:['2591307']},
+  {id:'9001305', code:'CATEDRA', name:'Cátedra de Formación Ciudadana y Constitucional', level:4, credits:1, prereqs:[]},
+
+  // NIVEL V
+  {id:'2591501', code:'TERMO', name:'Termofluidos', level:5, credits:4, prereqs:['2591405']},
+  {id:'2591503', code:'MESP', name:'Matemáticas Especiales', level:5, credits:3, prereqs:['2585432']},
+  {id:'2590404', code:'MET NUM', name:'Métodos Numéricos', level:5, credits:3, prereqs:['2585432','2591102']},
+  {id:'2585412', code:'LABFIS', name:'Laboratorio Integrado de Física', level:5, credits:1, prereqs:['2593333']},
+  {id:'2591508', code:'ESTRUC', name:'Estructuras Aeroespaciales', level:5, credits:3, prereqs:['2591406']},
+  {id:'2591110', code:'DISEÑO CONC', name:'Diseño Conceptual Aeroespacial', level:5, credits:3, prereqs:['2591309','2591302']},
+
+  // NIVEL VI
+  {id:'2591611', code:'PROP I', name:'Propulsión I', level:6, credits:3, prereqs:['2591501']},
+  {id:'2591612', code:'DYN V ESP', name:'Dinámica del Vuelo Espacial', level:6, credits:3, prereqs:['2590404','2591405']},
+  {id:'2591615', code:'AERO', name:'Aerodinámica y Laboratorio', level:6, credits:4, prereqs:['2590404','2591501']},
+  {id:'2591616', code:'GEST PROY', name:'Gestión de Proyectos', level:6, credits:3, prereqs:['2588506']},
+  {id:'2591606', code:'ANAL SIST L', name:'Análisis de Sistemas Lineales', level:6, credits:3, prereqs:['2590404','2591503']},
+
+  // NIVEL VII
+  {id:'2591711', code:'PROP II', name:'Propulsión II', level:7, credits:2, prereqs:['2591611']},
+  {id:'2591714', code:'DYN ATM', name:'Dinámica de Vuelo Atmosférico', level:7, credits:3, prereqs:['2591615','2591606']},
+  {id:'2591115', code:'CTRL VUELO', name:'Control de Vuelo', level:7, credits:3, prereqs:['2591606']},
+  {id:'2591515', code:'SIST AER', name:'Sistemas de Aeronaves', level:7, credits:3, prereqs:['2591110']},
+  {id:'2591707', code:'MED INST', name:'Medición e Instrumentación', level:7, credits:2, prereqs:['2591404','2588506']},
+  {id:'2591120', code:'LEG', name:'Legislación y Regulaciones Aéreas', level:7, credits:2, prereqs:['2539130']},
+  {id:'PROF_I', code:'PROF I', name:'Profundización I (bloque)', level:7, credits:3, prereqs:[]},
+
+  // NIVEL VIII
+  {id:'2591815', code:'PER REM', name:'Percepción Remota', level:8, credits:3, prereqs:['2591606','2591612']},
+  {id:'2591125', code:'DIS SIST A', name:'Diseño de Sistemas Aeroespaciales', level:8, credits:3, prereqs:['2591115','2591711']},
+  {id:'2591811', code:'SIST ESP', name:'Sistemas Espaciales', level:8, credits:3, prereqs:['2591707']},
+  {id:'2591721', code:'OPT MULT', name:'Optimización Multi-Disciplinar', level:8, credits:3, prereqs:['2591503']},
+  {id:'PROF_II', code:'PROF II', name:'Profundización II (bloque)', level:8, credits:3, prereqs:[]},
+
+  // NIVEL IX
+  {id:'2591903', code:'G_MANT', name:'Gestión del Mantenimiento', level:9, credits:2, prereqs:['2591616']},
+  {id:'2591910', code:'SIST_MOD', name:'Sistemas de Ingeniería Basada en Modelos', level:9, credits:3, prereqs:['2591125','2591811']},
+  {id:'2591911', code:'AVIONICA', name:'Aviónica', level:9, credits:2, prereqs:['2591404','2591515']},
+  {id:'PROF_III', code:'PROF III', name:'Profundización III (bloque)', level:9, credits:3, prereqs:[]},
+
+  // NIVEL X — Opciones finales: todas aparecen, desbloqueo por 135 créditos
+  {id:'2591105', code:'TRAB_GRADO', name:'Trabajo de Grado', level:10, credits:12, prereqs:[], special:'requires_credits_135'},
+  {id:'2591106', code:'SEM_INDUSTRIA', name:'Semestre de Industria o Práctica Empresarial', level:10, credits:12, prereqs:[], special:'requires_credits_135'},
+  {id:'2591107', code:'PROY_INV', name:'Proyecto de Investigación', level:10, credits:12, prereqs:[], special:'requires_credits_135'},
+  {id:'2591108', code:'EMPRES', name:'Empresarismo', level:10, credits:12, prereqs:[], special:'requires_credits_135'},
+  {id:'2591109', code:'PRACT_SOC', name:'Práctica Social', level:10, credits:12, prereqs:[], special:'requires_credits_135'},
+
+  // BANCO 9003: ELECTIVAS TÉCNICAS (lista representativa basada en PDF)
+  {id:'2591830', code:'PRU_ND', name:'Pruebas No Destructivas', level:'Electivas_Tec', credits:3, prereqs:['2588506','2591406']},
+  {id:'2591831', code:'HELI', name:'Helicópteros', level:'Electivas_Tec', credits:3, prereqs:['2591615']},
+  {id:'2591832', code:'GEST_AIR', name:'Gestión y Administración Aeroportuaria', level:'Electivas_Tec', credits:3, prereqs:['2591616']},
+  {id:'2591833', code:'MAT_COMP', name:'Materiales Compuestos e Inteligentes', level:'Electivas_Tec', credits:3, prereqs:['2588506','2591210']},
+  {id:'2591834', code:'ASTRO_PLAN', name:'Astrofísica Planetaria', level:'Electivas_Tec', credits:3, prereqs:['2585432']},
+  {id:'2591836', code:'ANAL_DAT', name:'Análisis Avanzado de Datos', level:'Electivas_Tec', credits:3, prereqs:['2588506','2591102']},
+  {id:'2591838', code:'DISE_CTRL', name:'Análisis de Diseño de Control de Aeronaves', level:'Electivas_Tec', credits:3, prereqs:['2591115']},
+  {id:'2591839', code:'AER_VEL', name:'Aerodinámica de Alta Velocidad', level:'Electivas_Tec', credits:3, prereqs:['2591615']},
+  {id:'2591840', code:'FIN_ELEM', name:'Elementos Finitos en Estructuras Aeroespaciales', level:'Electivas_Tec', credits:3, prereqs:['2591508','2590404']},
+  {id:'2591841', code:'AERO_COMP', name:'Aerodinámica Computacional', level:'Electivas_Tec', credits:3, prereqs:['2590404']},
+  {id:'2591846', code:'ROBO_A', name:'Robótica Aérea', level:'Electivas_Tec', credits:3, prereqs:['2591302']},
+  {id:'2591847', code:'GEST_TEC', name:'Gestión de Tecnología', level:'Electivas_Tec', credits:3, prereqs:['2588506','2591102']},
+  {id:'2591848', code:'ELC_DISP', name:'Electrónica para Dispositivos Aeroespaciales', level:'Electivas_Tec', credits:3, prereqs:['2591404']},
+  {id:'2591849', code:'AERONAUT_MAINT', name:'Aeronavegabilidad y Mantenimiento Aeronáutico', level:'Electivas_Tec', credits:3, prereqs:['2591515']},
+  {id:'2591850', code:'OPER_TRANS', name:'Operaciones de Transporte Aéreo', level:'Electivas_Tec', credits:3, prereqs:['2588506']},
+  {id:'2591851', code:'FACT_HUM', name:'Factores Humanos', level:'Electivas_Tec', credits:3, prereqs:['2591616']},
+  // electivas "Electiva Técnica I/II/III/IV" placeholders (bank entries)
+  {id:'2591842', code:'ELECT_TEC_I', name:'Electiva Técnica I (Banco)', level:'Electivas_Tec', credits:3, prereqs:[], note:'Requiere 90 créditos acumulados según plan'},
+  {id:'2591843', code:'ELECT_TEC_II', name:'Electiva Técnica II (Banco)', level:'Electivas_Tec', credits:3, prereqs:[], note:'Requiere 90 créditos acumulados según plan'},
+
+  // BANCO 9004: ELECTIVAS SOCIOHUMANÍSTICAS (representativas)
+  {id:'2517204', code:'HAB_GER', name:'Habilidades Gerenciales', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2517206', code:'HAB_COM', name:'Habilidades Comunicativas (Lecto escritura II)', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2517208', code:'GEST_HUM', name:'Gestión Humana para Ingenieros', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2566117', code:'LOGICA', name:'Lógica Formal y Dialéctica', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2566118', code:'PSKILLS', name:'Power Skills', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2566122', code:'ETICA', name:'Ética y Responsabilidad Social', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2566601', code:'SOC_I', name:'Sociohumanística I', level:'Electivas_Socio', credits:3, prereqs:[], special:'requires_credits_60'},
+  {id:'2566602', code:'SOC_II', name:'Sociohumanística II', level:'Electivas_Socio', credits:3, prereqs:['2566601'], special:'requires_credits_60'},
+  {id:'2566603', code:'SOC_III', name:'Sociohumanística III', level:'Electivas_Socio', credits:3, prereqs:['2566602'], special:'requires_credits_60'},
+
+  // LÍNEA DE PROFUNDIZACIÓN: VUELO ESPACIAL (solo esta línea)
+  {id:'2591717', code:'ASTRO', name:'Astrodinámica', level:'Prof_VueloEsp', credits:3, prereqs:['2591612','2591606']},
+  {id:'2591716', code:'DYN_CTRL', name:'Dinámica y Control de Actitud', level:'Prof_VueloEsp', credits:3, prereqs:['2591717']},
+  {id:'2591917', code:'MISIONES', name:'Ingeniería de Misiones y Vehículos Espaciales', level:'Prof_VueloEsp', credits:3, prereqs:['2591717','2591811']},
+  {id:'2591918', code:'RESID', name:'Sostenibilidad y Residuos Espaciales', level:'Prof_VueloEsp', credits:3, prereqs:['2591717']},
+  {id:'2591919', code:'SIST_CONV', name:'Sistemas de Conversión de Energía Espacial', level:'Prof_VueloEsp', credits:3, prereqs:['2591717']},
+];
+
+// build map
+const byId = {};
+materias.forEach(m => byId[m.id] = m);
+
+// storage key
+const STORAGE = 'mallaAero_v2_full_all';
+
+// helpers load/save
+function loadState(){
+  try{ const raw = localStorage.getItem(STORAGE); return raw ? JSON.parse(raw) : {}; } catch(e){ console.warn(e); return {}; }
+}
+function saveState(s){ localStorage.setItem(STORAGE, JSON.stringify(s)); }
+
+// compute approved credits
+function approvedCredits(state){
+  let sum = 0;
+  for(const id in state){
+    if(state[id]){
+      const m = byId[id];
+      sum += (m && typeof m.credits === 'number') ? m.credits : 3;
+    }
+  }
+  return sum;
+}
+
+// check credit thresholds
+function hasCredits(state, n){ return approvedCredits(state) >= n; }
+
+// UI render: show blocks in this order:
+// Levels 1..10, Ingles, Electivas_Tec, Electivas_Socio, Prof_VueloEsp
+function render(){
+  const state = loadState();
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  const order = [];
+  for(let i=1;i<=10;i++) order.push(i);
+  order.push('Ingles','Electivas_Tec','Electivas_Socio','Prof_VueloEsp');
+
+  order.forEach(block => {
+    const items = materias.filter(m => m.level === block);
+    if(items.length === 0) return;
+    const col = document.createElement('section'); col.className='column';
+    const title = document.createElement('div'); title.className='col-title';
+    const label = (typeof block === 'number') ? `Nivel ${block}` :
+                  (block === 'Ingles') ? 'Inglés' :
+                  (block === 'Electivas_Tec') ? 'Electivas Técnicas (Banco 9003)' :
+                  (block === 'Electivas_Socio') ? 'Electivas Sociohumanísticas (Banco 9004)' :
+                  (block === 'Prof_VueloEsp') ? 'Profundización — Vuelo Espacial' : block;
+    title.innerHTML = `<span>${label}</span><span class="sub-badge">${items.length} materias</span>`;
+    col.appendChild(title);
+
+    items.forEach(m => {
+      const done = !!state[m.id];
+      let missing = [];
+
+      // special rules first
+      if(m.special === 'requires_credits_135'){
+        if(!hasCredits(state,135)) missing.push(`Requiere 135 créditos aprobados (tienes ${approvedCredits(state)})`);
+      }
+      if(m.special === 'requires_credits_60'){
+        if(!hasCredits(state,60)) missing.push(`Requiere 60 créditos aprobados (tienes ${approvedCredits(state)})`);
+      }
+      // electivas bank note: some electivas need 90 credits - implement check if note present
+      if(m.note && m.note.includes('90')){ if(!hasCredits(state,90)) missing.push(`Requiere 90 créditos aprobados (tienes ${approvedCredits(state)})`); }
+
+      // prerequisites
+      if(m.prereqs && m.prereqs.length){
+        m.prereqs.forEach(pid => {
+          if(!state[pid]) {
+            const pm = byId[pid];
+            const text = pm ? `${pm.name} (${pid})` : pid;
+            missing.push(text);
+          }
+        });
+      }
+
+      // some sociohumanistic electives require 60 credits: already in special
+      // build element
+      const sub = document.createElement('div'); sub.className='subject';
+      if(done) sub.classList.add('done');
+      if(missing.length) sub.classList.add('locked');
+
+      const left = document.createElement('div'); left.className='sub-left';
+      left.style.background = done ? 'linear-gradient(180deg,#36d07a,#0ea55b)' : 'linear-gradient(180deg,#cbd5ff,#e6f5ff)';
+
+      const body = document.createElement('div'); body.className='sub-body';
+      const name = document.createElement('div'); name.className='sub-name'; name.textContent = m.name;
+      const code = document.createElement('div'); code.className='sub-code';
+      code.textContent = `${m.code} — ${m.id} • CR ${m.credits||3}`;
+      body.appendChild(name); body.appendChild(code);
+
+      const badge = document.createElement('div'); badge.className='sub-badge';
+      badge.textContent = (m.prereqs && m.prereqs.length) ? `PR ${m.prereqs.length}` : `CR ${m.credits||3}`;
+
+      const tooltip = document.createElement('div'); tooltip.className='tooltip';
+      if(missing.length) tooltip.innerHTML = `<strong>Faltan:</strong> ${missing.join(', ')}`;
+      else tooltip.innerHTML = `<strong>${done ? 'Aprobada' : 'Disponible'}</strong>`;
+
+      sub.appendChild(left); sub.appendChild(body); sub.appendChild(badge); sub.appendChild(tooltip);
+
+      sub.addEventListener('click', ()=>{
+        const st = loadState();
+        // lock checks
+        let locked = false;
+        if(m.special === 'requires_credits_135' && !hasCredits(st,135)) locked = true;
+        if(m.special === 'requires_credits_60' && !hasCredits(st,60)) locked = true;
+        if(m.note && m.note.includes('90') && !hasCredits(st,90)) locked = true;
+        if(!locked && m.prereqs && m.prereqs.length){
+          locked = m.prereqs.some(pid => !st[pid]);
+        }
+        if(locked){
+          sub.classList.add('missing'); setTimeout(()=>sub.classList.remove('missing'),700); return;
+        }
+        // toggle
+        if(st[m.id]) delete st[m.id]; else st[m.id] = true;
+        saveState(st);
+        render();
+      });
+
+      col.appendChild(sub);
+    });
+
+    grid.appendChild(col);
+  });
+
+  // update summary
+  const st = loadState();
+  const approvedCount = Object.keys(st).filter(k => st[k]).length;
+  const credits = approvedCredits(st);
+  document.getElementById('summary').innerHTML = `<strong>${approvedCount}</strong> materias aprobadas • <strong>${credits}</strong> créditos aprobados`;
+}
+
+// controls
+document.getElementById('reset').addEventListener('click', ()=>{
+  if(!confirm('¿Borrar todo el progreso?')) return;
+  localStorage.removeItem(STORAGE);
+  render();
+});
+document.getElementById('export').addEventListener('click', ()=>{
+  const data = localStorage.getItem(STORAGE) || '{}';
+  prompt('Copia este JSON para exportar tu progreso:', data);
+});
+document.getElementById('import').addEventListener('click', ()=>{
+  const txt = prompt('Pega el JSON exportado aquí para importar progreso:');
+  if(!txt) return;
+  try{ const parsed = JSON.parse(txt); localStorage.setItem(STORAGE, JSON.stringify(parsed)); alert('Importado con éxito.'); render(); }
+  catch(e){ alert('JSON inválido.'); }
+});
+
+// first render
+render();
+</script>
+</body>
+</html>
